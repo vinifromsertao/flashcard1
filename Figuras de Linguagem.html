@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<title>Figuras de Linguagem — deck de estudo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg-canvas); }
+  body { font-family: "Geist", system-ui, sans-serif; color: var(--ink-900); overflow: hidden; }
+  #root { height: 100vh; }
+  .card-flip { transition: transform .35s cubic-bezier(.4,.2,.2,1), opacity .2s ease; }
+  .card-flip.flipping { transform: rotateY(90deg); opacity: 0; }
+  .grain-overlay {
+    position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background-image: var(--grain);
+    mix-blend-mode: multiply; opacity: 0.55;
+  }
+  .theme-dark .grain-overlay { mix-blend-mode: screen; opacity: 0.25; }
+  button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+  .fade-enter { animation: fadeIn .28s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .slide-enter { animation: slideIn .4s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+  .pulse { animation: pulse .4s ease; }
+  @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+// ─── Data ───────────────────────────────────────────────────
+const DECK = [
+  // Figuras de palavras
+  { f: 'Metáfora', b: 'Comparação implícita.', cat: 'palavras' },
+  { f: 'Comparação', b: 'Semelhança explícita.', cat: 'palavras' },
+  { f: 'Catacrese', b: 'Uso por falta.', cat: 'palavras' },
+  { f: 'Metonímia', b: 'Substituição por proximidade.', cat: 'palavras' },
+  { f: 'Sinédoque', b: 'Parte pelo todo.', cat: 'palavras' },
+  { f: 'Perífrase', b: 'Rodeio para nomear.', cat: 'palavras' },
+  { f: 'Antonomásia', b: 'Substituição por característica.', cat: 'palavras' },
+  { f: 'Sinestesia', b: 'Mistura de sentidos.', cat: 'palavras' },
+  // Figuras de pensamento
+  { f: 'Hipérbole', b: 'Exagero intencional.', cat: 'pensamento' },
+  { f: 'Eufemismo', b: 'Suavização da ideia.', cat: 'pensamento' },
+  { f: 'Ironia', b: 'Sentido contrário.', cat: 'pensamento' },
+  { f: 'Paradoxo', b: 'Ideias aparentemente contraditórias.', cat: 'pensamento' },
+  { f: 'Antítese', b: 'Oposição de ideias.', cat: 'pensamento' },
+  { f: 'Apóstrofe', b: 'Invocação enfática.', cat: 'pensamento' },
+  { f: 'Prosopopeia', b: 'Atribuição de vida.', cat: 'pensamento' },
+  { f: 'Personificação', b: 'Humanização do inanimado.', cat: 'pensamento' },
+  { f: 'Gradação', b: 'Progressão de ideias.', cat: 'pensamento' },
+  { f: 'Lítote', b: 'Afirmação por negação.', cat: 'pensamento' },
+  { f: 'Sarcasmo', b: 'Ironia agressiva.', cat: 'pensamento' },
+  // Figuras de sintaxe
+  { f: 'Anáfora', b: 'Repetição no início.', cat: 'sintaxe' },
+  { f: 'Pleonasmo', b: 'Reforço redundante.', cat: 'sintaxe' },
+  { f: 'Elipse', b: 'Omissão de termo.', cat: 'sintaxe' },
+  { f: 'Zeugma', b: 'Omissão já sugerida.', cat: 'sintaxe' },
+  { f: 'Hipérbato', b: 'Inversão da ordem.', cat: 'sintaxe' },
+  { f: 'Silepse', b: 'Concordância pela ideia.', cat: 'sintaxe' },
+  { f: 'Polissíndeto', b: 'Repetição de conectivos.', cat: 'sintaxe' },
+  { f: 'Assíndeto', b: 'Ausência de conectivos.', cat: 'sintaxe' },
+  { f: 'Anacoluto', b: 'Ruptura na frase.', cat: 'sintaxe' },
+  { f: 'Repetição', b: 'Retomada de termos.', cat: 'sintaxe' },
+  { f: 'Epístrofe', b: 'Repetição no fim.', cat: 'sintaxe' },
+  { f: 'Quiasmo', b: 'Ordem invertida cruzada.', cat: 'sintaxe' },
+  { f: 'Paralelismo', b: 'Estruturas semelhantes.', cat: 'sintaxe' },
+  // Figuras de som
+  { f: 'Aliteração', b: 'Repetição de consoantes.', cat: 'som' },
+  { f: 'Assonância', b: 'Repetição de vogais.', cat: 'som' },
+  { f: 'Onomatopeia', b: 'Imitação de sons.', cat: 'som' },
+  { f: 'Paronomásia', b: 'Semelhança sonora proposital.', cat: 'som' },
+].map((c, i) => ({ ...c, id: i }));
+
+const CATEGORIES = {
+  palavras:    { label: 'Figuras de palavras',   tone: 'oklch(0.93 0.028 160)', ink: 'oklch(0.3 0.06 160)' },
+  pensamento:  { label: 'Figuras de pensamento', tone: 'oklch(0.93 0.03 60)',   ink: 'oklch(0.34 0.06 50)' },
+  sintaxe:     { label: 'Figuras de sintaxe',    tone: 'oklch(0.92 0.025 260)', ink: 'oklch(0.34 0.06 260)' },
+  som:         { label: 'Figuras de som',        tone: 'oklch(0.93 0.03 20)',   ink: 'oklch(0.34 0.06 20)' },
+};
+
+// ─── Helpers ────────────────────────────────────────────────
+const shuffle = (arr) => {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+const LS_KEY = 'figuras-linguagem-state-v1';
+
+const loadState = () => {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; }
+};
+const saveState = (s) => {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch {}
+};
+
+// ─── Icons (inline) ─────────────────────────────────────────
+const I = ({ d, size = 16, sw = 1.6, fill }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill={fill || 'none'} stroke="currentColor"
+    strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+);
+const ICONS = {
+  back:     <path d="M12 4l-6 6 6 6"/>,
+  shuffle:  <><path d="M3 5h3l8 10h3M3 15h3l2-2.5M13 6.5L15 5h3M14 2l3 3-3 3M14 12l3 3-3 3"/></>,
+  sun:      <><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></>,
+  moon:     <path d="M15 12a5 5 0 01-7-7 6.5 6.5 0 107 7z"/>,
+  flame:    <path d="M10 2.5s3 3 3 6a3 3 0 11-6 0c0-1.5 1-2.5 1-2.5s-2 2-2 5a5 5 0 1010 0c0-4-6-8.5-6-8.5z"/>,
+  check:    <path d="M3.5 10l4 4 9-9"/>,
+  reset:    <><path d="M3 10a7 7 0 1111.5 5.3"/><path d="M14 10h3V7"/></>,
+  close:    <path d="M5 5l10 10M15 5L5 15"/>,
+  play:     <path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/>,
+  filter:   <path d="M3 5h14l-5 6v5l-4-2v-3z"/>,
+  eye:      <><path d="M1.5 10s3.5-6 8.5-6 8.5 6 8.5 6-3.5 6-8.5 6S1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></>,
+  book:     <><path d="M4 3v14M8 3v14M13 4l4 1-3 13-4-1z"/></>,
+  stats:    <path d="M3 17h14M6 14V9M10 14V5M14 14v-7"/>,
+};
+
+// ─── Top bar ────────────────────────────────────────────────
+function TopBar({ view, setView, dark, setDark, onStartStudy }) {
+  return (
+    <div style={{
+      position: 'sticky', top: 0, zIndex: 10,
+      padding: '14px 28px',
+      borderBottom: '1px solid var(--ink-100)',
+      background: 'color-mix(in oklch, var(--bg-canvas) 88%, transparent)',
+      backdropFilter: 'blur(10px)',
+      display: 'flex', alignItems: 'center', gap: 18,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{
+          width: 28, height: 28, borderRadius: 7,
+          background: 'var(--accent)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          color: 'var(--accent-ink)',
+          fontFamily: '"Instrument Serif", serif', fontStyle: 'italic',
+          fontSize: 19,
+        }}>ƒ</div>
+        <div>
+          <div style={{ fontSize: 10.5, color: 'var(--ink-500)', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 600 }}>
+            Deck · Português
+          </div>
+          <div style={{ fontFamily: '"Instrument Serif", serif', fontStyle: 'italic', fontSize: 22, lineHeight: 1, letterSpacing: -0.3 }}>
+            Figuras de linguagem
+          </div>
+        </div>
+      </div>
+      <div style={{ flex: 1 }} />
+      <nav style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 10, background: 'var(--bg-sunken)', border: '1px solid var(--ink-100)' }}>
+        {[
+          { id: 'deck', label: 'Deck', icon: ICONS.book },
+          { id: 'study', label: 'Estudar', icon: ICONS.play, isStudy: true },
+          { id: 'stats', label: 'Progresso', icon: ICONS.stats },
+        ].map(t => (
+          <button key={t.id} onClick={() => t.isStudy ? onStartStudy() : setView(t.id)} style={{
+            display: 'flex', alignItems: 'center', gap: 7,
+            padding: '7px 13px', borderRadius: 6,
+            background: view === t.id ? 'var(--bg-raised)' : 'transparent',
+            color: view === t.id ? 'var(--ink-900)' : 'var(--ink-500)',
+            border: view === t.id ? '1px solid var(--ink-100)' : '1px solid transparent',
+            fontSize: 13, fontWeight: 500,
+          }}>
+            <I d={t.icon} size={13}/>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      <button onClick={() => setDark(d => !d)} style={{
+        width: 36, height: 36, borderRadius: 9,
+        border: '1px solid var(--ink-200)', background: 'var(--bg-surface)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: 'var(--ink-700)',
+      }} title="Alternar tema">
+        <I d={dark ? ICONS.sun : ICONS.moon} size={15}/>
+      </button>
+    </div>
+  );
+}
+
+// ─── Deck view (list of all cards, grouped) ─────────────────
+function DeckView({ onStudy, progress, setView }) {
+  const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+
+  const filtered = useMemo(() => {
+    return DECK.filter(c => {
+      if (filter !== 'all' && c.cat !== filter) return false;
+      if (query && !(c.f.toLowerCase().includes(query.toLowerCase()) || c.b.toLowerCase().includes(query.toLowerCase()))) return false;
+      return true;
+    });
+  }, [filter, query]);
+
+  const byCat = useMemo(() => {
+    const groups = {};
+    filtered.forEach(c => { (groups[c.cat] = groups[c.cat] || []).push(c); });
+    return groups;
+  }, [filtered]);
+
+  const studiedCount = Object.values(progress).filter(p => p && p.grade && p.grade !== 'again').length;
+
+  return (
+    <div style={{ maxWidth: 980, margin: '0 auto', padding: '36px 28px 80px' }}>
+      {/* Hero */}
+      <div style={{
+        background: 'var(--accent-soft)', color: 'var(--accent-ink)',
+        borderRadius: 18, padding: '28px 32px',
+        display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24,
+        marginBottom: 28,
+      }}>
+        <div>
+          <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 600, opacity: 0.8 }}>
+            {DECK.length} cartões · 4 categorias · {studiedCount} estudados
+          </div>
+          <h1 style={{
+            fontFamily: '"Instrument Serif", serif', fontStyle: 'italic',
+            fontSize: 42, lineHeight: 1, margin: '8px 0 12px', letterSpacing: -0.9, fontWeight: 400,
+          }}>
+            Figuras de linguagem
+          </h1>
+          <div style={{ fontSize: 14, opacity: 0.82, maxWidth: 520, lineHeight: 1.5 }}>
+            Um baralho enxuto com definições curtas — palavras, pensamento, sintaxe e som.
+          </div>
+        </div>
+        <button onClick={onStudy} style={{
+          display: 'flex', alignItems: 'center', gap: 10,
+          padding: '12px 20px', borderRadius: 10,
+          background: 'var(--accent-ink)', color: 'var(--accent-soft)',
+          fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap',
+        }}>
+          <I d={ICONS.play} size={11}/>
+          Começar a estudar
+        </button>
+      </div>
+
+      {/* Filters */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div style={{
+          flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 8,
+          padding: '8px 12px', borderRadius: 10,
+          background: 'var(--bg-surface)', border: '1px solid var(--ink-200)',
+        }}>
+          <span style={{ color: 'var(--ink-500)' }}><I d={<><circle cx="9" cy="9" r="5.5"/><path d="M13 13l3.5 3.5"/></>} size={14}/></span>
+          <input
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Buscar cartão…"
+            style={{ flex: 1, border: 0, background: 'transparent', outline: 'none', fontSize: 13.5, color: 'var(--ink-900)' }}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {[{ id: 'all', label: 'Todos' },
+            ...Object.entries(CATEGORIES).map(([id, c]) => ({ id, label: c.label }))
+          ].map(t => (
+            <button key={t.id} onClick={() => setFilter(t.id)} style={{
+              padding: '7px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 500,
+              background: filter === t.id ? 'var(--ink-900)' : 'var(--bg-surface)',
+              color: filter === t.id ? 'var(--bg-canvas)' : 'var(--ink-700)',
+              border: `1px solid ${filter === t.id ? 'var(--ink-900)' : 'var(--ink-200)'}`,
+            }}>{t.label}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Groups */}
+      {Object.entries(byCat).map(([catId, cards]) => {
+        const cat = CATEGORIES[catId];
+        return (
+          <section key={catId} style={{ marginTop: 28 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12 }}>
+              <span style={{
+                width: 10, height: 10, borderRadius: 5,
+                background: cat.tone, border: `2px solid ${cat.ink}`,
+                display: 'inline-block',
+              }}/>
+              <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-700)', margin: 0, letterSpacing: -0.1 }}>
+                {cat.label}
+              </h2>
+              <span style={{ fontSize: 12, color: 'var(--ink-500)', fontFamily: '"JetBrains Mono", monospace' }}>
+                {cards.length}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+              {cards.map(c => {
+                const p = progress[c.id];
+                return (
+                  <div key={c.id} style={{
+                    background: 'var(--bg-surface)', border: '1px solid var(--ink-100)',
+                    borderRadius: 12, padding: '12px 14px', position: 'relative',
+                    borderLeft: `3px solid ${cat.tone}`,
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{
+                        fontFamily: '"Instrument Serif", serif', fontStyle: 'italic',
+                        fontSize: 19, lineHeight: 1.1, letterSpacing: -0.3,
+                        color: 'var(--ink-900)', fontWeight: 400,
+                      }}>{c.f}</div>
+                      {p && p.grade && (
+                        <span style={{
+                          fontSize: 10, fontFamily: '"JetBrains Mono", monospace',
+                          padding: '2px 6px', borderRadius: 4,
+                          background: p.grade === 'easy' ? 'var(--good)' :
+                                     p.grade === 'good' ? 'var(--accent)' :
+                                     p.grade === 'hard' ? 'var(--hard)' : 'var(--again)',
+                          color: '#fff',
+                          textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 600,
+                        }}>{p.grade === 'again' ? '↺' : p.grade[0]}</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-500)', marginTop: 5, lineHeight: 1.45 }}>
+                      {c.b}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+
+      {filtered.length === 0 && (
+        <div style={{ textAlign: 'center', padding: 60, color: 'var(--ink-500)' }}>
+          Nenhum cartão encontrado.
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Study view ─────────────────────────────────────────────
+function StudyView({ queue, setQueue, progress, setProgress, onExit, shuffleMode, setShuffleMode, filter, setFilter }) {
+  const [idx, setIdx] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [sessionGrades, setSessionGrades] = useState([]);
+  const [animating, setAnimating] = useState(false);
+  const [pulseKey, setPulseKey] = useState(0);
+
+  const card = queue[idx];
+  const total = queue.length;
+  const done = idx >= total;
+
+  const grade = useCallback((g) => {
+    if (!card || animating) return;
+    setAnimating(true);
+    setProgress(p => ({ ...p, [card.id]: { grade: g, at: Date.now() } }));
+    setSessionGrades(s => [...s, { id: card.id, grade: g }]);
+    setTimeout(() => {
+      if (g === 'again') {
+        // push to end of queue
+        setQueue(q => {
+          const next = q.slice();
+          const [curr] = next.splice(idx, 1);
+          next.push(curr);
+          return next;
+        });
+        setFlipped(false);
+      } else {
+        setIdx(i => i + 1);
+        setFlipped(false);
+      }
+      setAnimating(false);
+    }, 220);
+  }, [card, animating, idx, setProgress, setQueue]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (done) return;
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setFlipped(f => !f); setPulseKey(k => k+1); }
+      if (flipped) {
+        if (e.key === '1') { e.preventDefault(); grade('again'); }
+        if (e.key === '2') { e.preventDefault(); grade('hard'); }
+        if (e.key === '3') { e.preventDefault(); grade('good'); }
+        if (e.key === '4') { e.preventDefault(); grade('easy'); }
+      }
+      if (e.key === 'Escape') { e.preventDefault(); onExit(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flipped, grade, done, onExit]);
+
+  // Session summary
+  if (done) {
+    const correct = sessionGrades.filter(g => g.grade !== 'again').length;
+    const accuracy = sessionGrades.length ? Math.round(correct / sessionGrades.length * 100) : 0;
+    const easyCount = sessionGrades.filter(g => g.grade === 'easy').length;
+    return (
+      <div style={{
+        height: '100%', display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center', padding: 40,
+      }} className="fade-enter">
+        <div style={{
+          width: 80, height: 80, borderRadius: 40,
+          background: 'var(--accent-soft)', color: 'var(--accent-ink)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          marginBottom: 24,
+        }}>
+          <I d={ICONS.check} size={36} sw={2}/>
+        </div>
+        <div style={{ fontSize: 13, color: 'var(--ink-500)', textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 600, marginBottom: 6 }}>
+          Sessão concluída
+        </div>
+        <h2 style={{
+          fontFamily: '"Instrument Serif", serif', fontStyle: 'italic',
+          fontSize: 52, lineHeight: 1, margin: '0 0 14px', letterSpacing: -1.2, fontWeight: 400,
+        }}>
+          Muito bem.
+        </h2>
+        <div style={{ fontSize: 15, color: 'var(--ink-500)', marginBottom: 32, textAlign: 'center', maxWidth: 440, lineHeight: 1.5 }}>
+          {sessionGrades.length} revisões · {accuracy}% de acerto · {easyCount} fáceis
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button onClick={onExit} style={{
+            padding: '11px 20px', borderRadius: 10,
+            background: 'var(--bg-surface)', border: '1px solid var(--ink-200)',
+            fontSize: 14, fontWeight: 500, color: 'var(--ink-700)',
+          }}>Voltar ao deck</button>
+          <button onClick={() => { setIdx(0); setFlipped(false); setSessionGrades([]); setQueue(shuffle(queue)); }}
+            style={{
+              padding: '11px 20px', borderRadius: 10,
+              background: 'var(--ink-900)', color: 'var(--bg-canvas)',
+              fontSize: 14, fontWeight: 500,
+              display: 'flex', alignItems: 'center', gap: 8,
+            }}>
+            <I d={ICONS.reset} size={13}/> Estudar novamente
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const cat = CATEGORIES[card.cat];
+  const progressPct = (idx / total) * 100;
+
+  return (
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {/* Session top bar */}
+      <div style={{
+        padding: '18px 28px',
+        display: 'flex', alignItems: 'center', gap: 20,
+        borderBottom: '1px solid var(--ink-100)',
+      }}>
+        <button onClick={onExit} style={{
+          width: 34, height: 34, borderRadius: 9,
+          border: '1px solid var(--ink-200)', background: 'var(--bg-surface)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          color: 'var(--ink-700)',
+        }} title="Sair (Esc)">
+          <I d={ICONS.back} size={14}/>
+        </button>
+        <div style={{ minWidth: 140 }}>
+          <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--ink-500)', fontWeight: 600 }}>
+            Sessão de estudo
+          </div>
+          <div style={{ fontSize: 13.5, fontWeight: 500 }}>{cat.label}</div>
+        </div>
+
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ flex: 1, height: 4, background: 'var(--ink-100)', borderRadius: 2, overflow: 'hidden' }}>
+            <div style={{ width: progressPct + '%', height: '100%', background: 'var(--accent-strong)', transition: 'width .4s ease' }}/>
+          </div>
+          <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 12, color: 'var(--ink-700)' }}>
+            {idx + 1}/{total}
+          </div>
+        </div>
+
+        {/* Session counters */}
+        <div style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--ink-500)' }}>
+          {['again', 'hard', 'good', 'easy'].map(g => {
+            const n = sessionGrades.filter(x => x.grade === g).length;
+            const tones = { again: 'var(--again)', hard: 'var(--hard)', good: 'var(--accent)', easy: 'var(--good)' };
+            return (
+              <div key={g} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <div style={{ width: 6, height: 6, borderRadius: 3, background: tones[g] }}/>
+                <span style={{ fontFamily: '"JetBrains Mono", monospace' }}>{n}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <button onClick={() => { setQueue(q => shuffle(q.slice(idx))); setIdx(0); setFlipped(false); setShuffleMode(true); }}
+          style={{
+            padding: '7px 12px', borderRadius: 9,
+            border: '1px solid var(--ink-200)', background: 'var(--bg-surface)',
+            fontSize: 12.5, color: 'var(--ink-700)', display: 'flex', alignItems: 'center', gap: 6,
+          }} title="Embaralhar restantes">
+          <I d={ICONS.shuffle} size={12}/>
+          Embaralhar
+        </button>
+      </div>
+
+      {/* Card stage */}
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '28px 40px' }}>
+        <div key={card.id + (flipped ? '-b' : '-f')} className="card-flip fade-enter"
+          onClick={() => setFlipped(f => !f)}
+          style={{
+            width: 620, maxWidth: '100%', minHeight: 380,
+            background: 'var(--bg-raised)',
+            border: '1px solid var(--ink-100)',
+            borderRadius: 22,
+            boxShadow: '0 1px 0 var(--ink-100), 0 30px 60px -30px rgba(40,30,20,0.18)',
+            padding: '26px 32px',
+            display: 'flex', flexDirection: 'column',
+            cursor: 'pointer',
+          }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{
+              padding: '4px 10px', borderRadius: 999, fontSize: 10.5,
+              background: flipped ? 'var(--accent-soft)' : cat.tone,
+              color: flipped ? 'var(--accent-ink)' : cat.ink,
+              fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase',
+            }}>{flipped ? card.f : cat.label}</span>
+            <span style={{ fontSize: 11.5, color: 'var(--ink-500)', fontFamily: '"JetBrains Mono", monospace' }}>
+              {flipped ? 'verso' : 'frente'}
+            </span>
+          </div>
+          <div style={{
+            flex: 1, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center',
+            padding: '20px', textAlign: 'center', minHeight: 240,
+          }}>
+            {!flipped ? (
+              <div style={{
+                fontFamily: '"Instrument Serif", serif', fontStyle: 'italic',
+                fontSize: 84, lineHeight: 1, letterSpacing: -2,
+                fontWeight: 400, color: 'var(--ink-900)',
+              }}>{card.f}</div>
+            ) : (
+              <div style={{
+                fontFamily: '"Instrument Serif", serif',
+                fontSize: 36, lineHeight: 1.2, letterSpacing: -0.5,
+                color: 'var(--ink-900)', fontWeight: 400, fontStyle: 'italic',
+              }}>{card.b}</div>
+            )}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'center', fontSize: 12, color: 'var(--ink-500)', gap: 6, alignItems: 'center' }}>
+            {!flipped ? (
+              <>
+                <I d={ICONS.eye} size={12}/>
+                <span>Clique ou pressione <Kbd>Espaço</Kbd> para revelar</span>
+              </>
+            ) : (
+              <span>Avalie sua resposta abaixo</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Action bar */}
+      <div style={{
+        padding: '14px 28px 22px',
+        borderTop: '1px solid var(--ink-100)',
+        background: 'var(--bg-sunken)',
+      }}>
+        {!flipped ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-500)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Kbd>Esc</Kbd> sair
+            </div>
+            <button onClick={() => setFlipped(true)} className={pulseKey ? 'pulse' : ''}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 10,
+                padding: '12px 28px', borderRadius: 12,
+                background: 'var(--ink-900)', color: 'var(--bg-canvas)',
+                fontSize: 14, fontWeight: 500,
+              }}>
+              Mostrar resposta
+              <Kbd style={{ background: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.9)' }}>
+                Espaço
+              </Kbd>
+            </button>
+            <div style={{ fontSize: 12, color: 'var(--ink-500)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Kbd>1–4</Kbd> avaliar
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, maxWidth: 780, margin: '0 auto' }} className="fade-enter">
+            {[
+              { g: 'again', label: 'De novo', next: '<1 min', k: '1', tone: 'var(--again)' },
+              { g: 'hard',  label: 'Difícil', next: '6 min',  k: '2', tone: 'var(--hard)' },
+              { g: 'good',  label: 'Bom',     next: '1 dia',  k: '3', tone: 'var(--accent)' },
+              { g: 'easy',  label: 'Fácil',   next: '4 dias', k: '4', tone: 'var(--good)' },
+            ].map(b => (
+              <button key={b.g} onClick={() => grade(b.g)} style={{
+                background: 'var(--bg-raised)',
+                border: '1px solid var(--ink-200)',
+                borderRadius: 12, padding: '12px 16px', textAlign: 'left',
+                position: 'relative', overflow: 'hidden',
+                cursor: 'pointer',
+              }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'none'}>
+                <div style={{
+                  position: 'absolute', top: 0, left: 0, right: 0, height: 3,
+                  background: b.tone,
+                }}/>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>{b.label}</span>
+                  <Kbd>{b.k}</Kbd>
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--ink-500)', marginTop: 4, fontFamily: '"JetBrains Mono", monospace' }}>
+                  próximo em {b.next}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const Kbd = ({ children, style }) => (
+  <kbd style={{
+    fontFamily: '"JetBrains Mono", monospace',
+    fontSize: 11, fontWeight: 500,
+    padding: '2px 6px', minWidth: 20,
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    background: 'var(--bg-raised)', color: 'var(--ink-700)',
+    border: '1px solid var(--ink-200)', borderBottomWidth: 2,
+    borderRadius: 5, lineHeight: 1.2,
+    ...style,
+  }}>{children}</kbd>
+);
+
+// ─── Stats view ─────────────────────────────────────────────
+function StatsView({ progress, onStudy, onReset }) {
+  const byCat = useMemo(() => {
+    const r = {};
+    Object.keys(CATEGORIES).forEach(k => r[k] = { total: 0, studied: 0, easy: 0, good: 0, hard: 0, again: 0 });
+    DECK.forEach(c => {
+      r[c.cat].total++;
+      const p = progress[c.id];
+      if (p && p.grade) {
+        r[c.cat].studied++;
+        r[c.cat][p.grade]++;
+      }
+    });
+    return r;
+  }, [progress]);
+
+  const total = DECK.length;
+  const studied = Object.values(progress).filter(p => p && p.grade).length;
+  const easy = Object.values(progress).filter(p => p && p.grade === 'easy').length;
+  const pct = Math.round(studied / total * 100);
+
+  return (
+    <div style={{ maxWidth: 820, margin: '0 auto', padding: '36px 28px 60px' }}>
+      <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--ink-500)', fontWeight: 600, marginBottom: 6 }}>
+        Progresso
+      </div>
+      <h1 style={{
+        fontFamily: '"Instrument Serif", serif', fontStyle: 'italic',
+        fontSize: 44, margin: '0 0 8px', letterSpacing: -1, fontWeight: 400,
+      }}>
+        Seu percurso
+      </h1>
+      <div style={{ fontSize: 14, color: 'var(--ink-500)', marginBottom: 28, maxWidth: 500, lineHeight: 1.5 }}>
+        {studied === 0 ? 'Você ainda não estudou nenhum cartão. Vamos começar?' : `${pct}% do deck estudado · ${easy} cartões dominados`}
+      </div>
+
+      {/* Big numbers */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 28 }}>
+        {[
+          { l: 'Cartões estudados', v: studied, sub: `de ${total}` },
+          { l: 'Dominados (fácil)', v: easy, sub: 'cartões', tone: 'var(--good)' },
+          { l: 'Precisam revisão', v: Object.values(progress).filter(p => p && (p.grade === 'again' || p.grade === 'hard')).length, sub: 'cartões', tone: 'var(--hard)' },
+        ].map((s, i) => (
+          <div key={i} style={{
+            background: 'var(--bg-surface)', border: '1px solid var(--ink-100)',
+            borderRadius: 14, padding: '18px 20px',
+          }}>
+            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--ink-500)', fontWeight: 600, marginBottom: 10 }}>
+              {s.l}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+              <span style={{
+                fontFamily: '"Instrument Serif", serif', fontStyle: 'italic',
+                fontSize: 44, lineHeight: 1, letterSpacing: -1,
+                color: s.tone || 'var(--ink-900)',
+              }}>{s.v}</span>
+              <span style={{ fontSize: 13, color: 'var(--ink-500)' }}>{s.sub}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Category breakdown */}
+      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-700)', marginBottom: 12 }}>Por categoria</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {Object.entries(CATEGORIES).map(([id, c]) => {
+          const s = byCat[id];
+          const pct = s.total ? (s.studied / s.total) * 100 : 0;
+          return (
+            <div key={id} style={{
+              background: 'var(--bg-surface)', border: '1px solid var(--ink-100)',
+              borderRadius: 12, padding: '14px 18px',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: 5, background: c.tone, border: `2px solid ${c.ink}` }}/>
+                  <div style={{ fontSize: 14, fontWeight: 500 }}>{c.label}</div>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--ink-500)', fontFamily: '"JetBrains Mono", monospace' }}>
+                  {s.studied}/{s.total}
+                </div>
+              </div>
+              <div style={{ display: 'flex', height: 6, background: 'var(--ink-100)', borderRadius: 3, overflow: 'hidden' }}>
+                {s.easy > 0 && <div style={{ flex: s.easy, background: 'var(--good)' }}/>}
+                {s.good > 0 && <div style={{ flex: s.good, background: 'var(--accent)' }}/>}
+                {s.hard > 0 && <div style={{ flex: s.hard, background: 'var(--hard)' }}/>}
+                {s.again > 0 && <div style={{ flex: s.again, background: 'var(--again)' }}/>}
+                <div style={{ flex: s.total - s.studied, background: 'transparent' }}/>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'flex', gap: 10, marginTop: 28, justifyContent: 'center' }}>
+        <button onClick={onStudy} style={{
+          padding: '11px 22px', borderRadius: 10,
+          background: 'var(--ink-900)', color: 'var(--bg-canvas)',
+          fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8,
+        }}>
+          <I d={ICONS.play} size={12}/>
+          Continuar estudando
+        </button>
+        {studied > 0 && (
+          <button onClick={onReset} style={{
+            padding: '11px 20px', borderRadius: 10,
+            background: 'var(--bg-surface)', border: '1px solid var(--ink-200)',
+            fontSize: 14, color: 'var(--ink-700)',
+          }}>
+            Redefinir progresso
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Root ───────────────────────────────────────────────────
+function App() {
+  const saved = loadState();
+  const [view, setView] = useState(saved.view || 'deck');
+  const [dark, setDark] = useState(saved.dark || false);
+  const [progress, setProgress] = useState(saved.progress || {});
+  const [queue, setQueue] = useState([]);
+  const [shuffleMode, setShuffleMode] = useState(true);
+  const [filter, setFilter] = useState('all');
+
+  useEffect(() => { saveState({ view, dark, progress }); }, [view, dark, progress]);
+
+  const startStudy = useCallback((catFilter) => {
+    let cards = DECK;
+    if (catFilter && catFilter !== 'all') cards = cards.filter(c => c.cat === catFilter);
+    setQueue(shuffleMode ? shuffle(cards) : cards.slice());
+    setView('study');
+  }, [shuffleMode]);
+
+  const resetProgress = () => {
+    if (confirm('Redefinir todo o progresso?')) setProgress({});
+  };
+
+  return (
+    <div className={dark ? 'theme-dark' : ''} style={{
+      height: '100%', width: '100%', position: 'relative',
+      background: 'var(--bg-canvas)', color: 'var(--ink-900)',
+      display: 'flex', flexDirection: 'column', overflow: 'hidden',
+    }}>
+      <div className="grain-overlay"/>
+      <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        {view !== 'study' && <TopBar view={view} setView={setView} dark={dark} setDark={setDark} onStartStudy={() => startStudy('all')} />}
+        <div style={{ flex: 1, overflow: 'auto' }}>
+          {view === 'deck' && <DeckView onStudy={() => startStudy('all')} progress={progress} setView={setView}/>}
+          {view === 'study' && (
+            <StudyView
+              queue={queue} setQueue={setQueue}
+              progress={progress} setProgress={setProgress}
+              shuffleMode={shuffleMode} setShuffleMode={setShuffleMode}
+              filter={filter} setFilter={setFilter}
+              onExit={() => setView('deck')}
+            />
+          )}
+          {view === 'stats' && <StatsView progress={progress} onStudy={() => startStudy('all')} onReset={resetProgress}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

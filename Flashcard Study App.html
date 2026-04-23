@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>foliant — flashcard study app</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #f0eee9; }
+  body { font-family: "Geist", system-ui, sans-serif; }
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="shared.jsx"></script>
+<script type="text/babel" src="screens/Dashboard.jsx"></script>
+<script type="text/babel" src="screens/Library.jsx"></script>
+<script type="text/babel" src="screens/DeckDetail.jsx"></script>
+<script type="text/babel" src="screens/StudyMode.jsx"></script>
+<script type="text/babel" src="screens/StudyMobile.jsx"></script>
+
+<script type="text/babel">
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "accentHue": 25,
+  "accentName": "brick"
+}/*EDITMODE-END*/;
+
+const ACCENT_PRESETS = [
+  { name: 'sage',    hue: 160, accent: 'oklch(0.68 0.065 160)', strong: 'oklch(0.46 0.08 160)', soft: 'oklch(0.92 0.025 160)', ink: 'oklch(0.32 0.04 160)' },
+  { name: 'ochre',   hue: 75,  accent: 'oklch(0.72 0.09 75)',   strong: 'oklch(0.52 0.1 75)',   soft: 'oklch(0.93 0.035 75)',  ink: 'oklch(0.34 0.06 75)' },
+  { name: 'clay',    hue: 40,  accent: 'oklch(0.68 0.1 40)',    strong: 'oklch(0.48 0.12 40)',  soft: 'oklch(0.93 0.04 40)',   ink: 'oklch(0.34 0.07 40)' },
+  { name: 'iris',    hue: 280, accent: 'oklch(0.68 0.08 280)',  strong: 'oklch(0.48 0.1 280)',  soft: 'oklch(0.93 0.03 280)',  ink: 'oklch(0.34 0.06 280)' },
+  { name: 'ink',     hue: 240, accent: 'oklch(0.62 0.07 240)',  strong: 'oklch(0.4 0.08 240)',  soft: 'oklch(0.93 0.025 240)', ink: 'oklch(0.3 0.05 240)' },
+  { name: 'brick',   hue: 25,  accent: 'oklch(0.66 0.13 25)',   strong: 'oklch(0.48 0.15 25)',  soft: 'oklch(0.93 0.04 25)',   ink: 'oklch(0.34 0.08 25)' },
+];
+
+function App() {
+  const [accent, setAccent] = React.useState(
+    ACCENT_PRESETS.find(p => p.name === TWEAK_DEFAULTS.accentName) || ACCENT_PRESETS[0]
+  );
+  const [editMode, setEditMode] = React.useState(false);
+
+  React.useEffect(() => {
+    const handler = (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.type === '__activate_edit_mode') setEditMode(true);
+      if (e.data.type === '__deactivate_edit_mode') setEditMode(false);
+    };
+    window.addEventListener('message', handler);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', handler);
+  }, []);
+
+  const pickAccent = (preset) => {
+    setAccent(preset);
+    window.parent.postMessage({ type: '__edit_mode_set_keys', edits: { accentHue: preset.hue, accentName: preset.name } }, '*');
+  };
+
+  // Apply accent globally at :root
+  React.useEffect(() => {
+    const r = document.documentElement;
+    r.style.setProperty('--accent', accent.accent);
+    r.style.setProperty('--accent-strong', accent.strong);
+    r.style.setProperty('--accent-soft', accent.soft);
+    r.style.setProperty('--accent-ink', accent.ink);
+  }, [accent]);
+
+  return (
+    <>
+      <DesignCanvas>
+        <DCSection id="dashboard" title="Home · Dashboard" subtitle="Warm paper canvas, Instrument Serif display, Geist UI, sage accent">
+          <DCArtboard id="dash-light" label="Dashboard · light" width={1280} height={900}>
+            <Dashboard theme="light" />
+          </DCArtboard>
+          <DCArtboard id="dash-dark" label="Dashboard · dark" width={1280} height={900}>
+            <Dashboard theme="dark" />
+          </DCArtboard>
+        </DCSection>
+
+        <DCSection id="library" title="Library" subtitle="Deck browser with search, filters, and a colored-header grid">
+          <DCArtboard id="lib-light" label="Library · light" width={1280} height={900}>
+            <Library theme="light" />
+          </DCArtboard>
+          <DCArtboard id="lib-dark" label="Library · dark" width={1280} height={900}>
+            <Library theme="dark" />
+          </DCArtboard>
+        </DCSection>
+
+        <DCSection id="deck" title="Deck · card editor" subtitle="In-deck list with the inspector panel for editing one card">
+          <DCArtboard id="deck-light" label="Deck detail · light" width={1280} height={900}>
+            <DeckDetail theme="light" />
+          </DCArtboard>
+          <DCArtboard id="deck-dark" label="Deck detail · dark" width={1280} height={900}>
+            <DeckDetail theme="dark" />
+          </DCArtboard>
+        </DCSection>
+
+        <DCSection id="study" title="Study mode" subtitle="Front-of-card and revealed-answer states — keyboard shortcuts visible throughout">
+          <DCArtboard id="study-front-light" label="Study · front · light" width={1200} height={820}>
+            <StudyMode theme="light" variant="default" />
+          </DCArtboard>
+          <DCArtboard id="study-back-light" label="Study · answer · light" width={1200} height={820}>
+            <StudyMode theme="light" variant="reveal" />
+          </DCArtboard>
+          <DCArtboard id="study-front-dark" label="Study · front · dark" width={1200} height={820}>
+            <StudyMode theme="dark" variant="default" />
+          </DCArtboard>
+          <DCArtboard id="study-back-dark" label="Study · answer · dark" width={1200} height={820}>
+            <StudyMode theme="dark" variant="reveal" />
+          </DCArtboard>
+        </DCSection>
+
+        <DCSection id="mobile" title="Mobile" subtitle="Same study flow, compact phone layout">
+          <DCArtboard id="mob-front" label="Mobile · front" width={390} height={780}>
+            <StudyMobile theme="light" variant="default" />
+          </DCArtboard>
+          <DCArtboard id="mob-back" label="Mobile · answer" width={390} height={780}>
+            <StudyMobile theme="light" variant="reveal" />
+          </DCArtboard>
+          <DCArtboard id="mob-dark" label="Mobile · dark" width={390} height={780}>
+            <StudyMobile theme="dark" variant="reveal" />
+          </DCArtboard>
+        </DCSection>
+      </DesignCanvas>
+
+      {editMode && (
+        <div style={{
+          position: 'fixed', right: 20, bottom: 20, zIndex: 1000,
+          background: 'rgba(24,20,16,0.96)', color: '#fff',
+          borderRadius: 14, padding: 16, width: 260,
+          fontFamily: '"Geist", system-ui, sans-serif',
+          boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
+          backdropFilter: 'blur(10px)',
+        }}>
+          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6, opacity: 0.6, marginBottom: 12, fontWeight: 600 }}>
+            Tweaks
+          </div>
+          <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Accent · {accent.name}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, marginBottom: 14 }}>
+            {ACCENT_PRESETS.map(p => (
+              <button key={p.name} onClick={() => pickAccent(p)}
+                title={p.name}
+                style={{
+                  height: 28, borderRadius: 7, cursor: 'pointer',
+                  background: p.accent,
+                  border: p.name === accent.name ? '2px solid #fff' : '2px solid transparent',
+                }}/>
+            ))}
+          </div>
+          <div style={{ fontSize: 11, opacity: 0.5, lineHeight: 1.5 }}>
+            Theme light/dark is shown side-by-side on every screen. Drag cards by the handle to reorder, double-click labels to rename.
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
