@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Flashcards — Regência & Figuras</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ── TOKENS ─────────────────────────────────────── */
+:root {
+  --bg:        #EFE8E1;
+  --bg-noise:  #EAE3DC;
+  --card:      #FDFAF7;
+  --card-s1:   #F7F2EE;
+  --card-s2:   #F0EAE4;
+  --border:    #DDD5CC;
+  --text:      #2C2520;
+  --muted:     #9E8E84;
+  --light:     #B8A89E;
+
+  --rose:      #C97B84;
+  --rose-light:#F0D5D9;
+  --rose-dark: #A05C65;
+
+  --prep-de:   #7C5CBF;
+  --prep-com:  #3A8C5C;
+  --prep-a:    #C47B2C;
+  --prep-em:   #2E7EA8;
+  --prep-por:  #B85480;
+  --prep-para: #5460B8;
+  --prep-sem:  #7A7A7A;
+  --prep-multi:#8A5BAD;
+
+  --shadow-sm: 0 2px 8px rgba(100,70,60,.08);
+  --shadow-md: 0 8px 32px rgba(100,70,60,.14), 0 2px 8px rgba(100,70,60,.08);
+  --shadow-lg: 0 20px 60px rgba(100,70,60,.18), 0 4px 16px rgba(100,70,60,.10);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; overflow:hidden; }
+
+/* ── BACKGROUND TEXTURE ─────────────────────────── */
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(201,123,132,.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 85% 90%, rgba(124,92,191,.06) 0%, transparent 60%);
+}
+
+/* ── LAYOUT ─────────────────────────────────────── */
+#app { position:relative; z-index:1; display:flex; flex-direction:column; height:100vh; height:100dvh; }
+
+/* ── TOP BAR ────────────────────────────────────── */
+#topbar {
+  padding: 14px 20px 10px;
+  display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0;
+}
+#deck-tabs { display:flex; gap:6px; }
+.dtab {
+  padding: 6px 16px; border-radius: 20px;
+  font-size: .76rem; font-weight: 600; letter-spacing: .3px;
+  cursor: pointer; border: 1.5px solid var(--border);
+  color: var(--muted); background: var(--card);
+  transition: all .2s; white-space: nowrap;
+  font-family: 'DM Sans', sans-serif;
+}
+.dtab:hover { color: var(--text); }
+.dtab.active { color: #fff; border-color: transparent; background: var(--rose); }
+.dtab.active[id="tab-fig"] { background: #7C5CBF; }
+.dtab.active[id="tab-sil"] { background: #2E7EA8; }
+
+#topbar-right { margin-left:auto; display:flex; align-items:center; gap:10px; }
+#shuffle-btn {
+  width: 32px; height: 32px; border-radius: 8px;
+  background: var(--card); border: 1.5px solid var(--border);
+  color: var(--muted); font-size: 15px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+}
+#shuffle-btn:hover { color: var(--text); border-color: var(--rose); }
+#prog-text { font-size: .76rem; color: var(--muted); font-weight: 500; }
+
+/* ── PROGRESS ───────────────────────────────────── */
+#progress-wrap {
+  padding: 0 20px 6px;
+  flex-shrink: 0;
+}
+#progress-track {
+  height: 3px; background: var(--border); border-radius: 2px; overflow:hidden;
+}
+#progress-fill {
+  height: 100%; border-radius: 2px;
+  background: var(--rose); transition: width .4s ease;
+}
+
+/* ── STAGE ──────────────────────────────────────── */
+#stage {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 12px 20px; min-height: 0; position: relative;
+}
+
+/* ── CARD STACK EFFECT ──────────────────────────── */
+#card-stack { position:relative; width:100%; max-width:440px; }
+.card-ghost {
+  position:absolute; left:50%; border-radius: 18px;
+  background: var(--card-s2); border: 1.5px solid var(--border);
+  transform-origin: center bottom; pointer-events:none;
+}
+.card-ghost-2 {
+  width: calc(100% - 24px); height: 100%;
+  bottom: -10px; transform: translateX(-50%) rotate(2.2deg);
+  background: var(--card-s2); z-index: 0;
+}
+.card-ghost-1 {
+  width: calc(100% - 12px); height: 100%;
+  bottom: -5px; transform: translateX(-50%) rotate(-1deg);
+  background: var(--card-s1); z-index: 1;
+}
+
+/* ── MAIN CARD ──────────────────────────────────── */
+#card {
+  position:relative; z-index:2;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-lg);
+  padding: 0;
+  display: flex; flex-direction: column;
+  min-height: 320px;
+  overflow: hidden;
+  transition: transform .15s;
+}
+#card:active { transform: scale(.99); }
+
+/* Card top stripe */
+.card-stripe {
+  height: 4px; width: 100%;
+  background: linear-gradient(90deg, var(--rose), var(--rose-light));
+  flex-shrink: 0;
+}
+
+/* Card inner */
+.card-inner { flex:1; display:flex; flex-direction:column; padding: 20px 24px 24px; }
+
+/* Q label */
+.q-label {
+  font-family: 'Lora', serif;
+  font-size: 1.1rem; font-style: italic;
+  color: var(--rose); font-weight: 400;
+  margin-bottom: 6px; flex-shrink: 0;
+}
+
+/* Card category */
+.card-cat {
+  font-size: .68rem; font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--light);
+  margin-bottom: 14px; flex-shrink: 0;
+}
+
+/* Question zone */
+#q-zone { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding: 8px 0; }
+#q-word {
+  font-family: 'Lora', serif;
+  font-size: clamp(1.8rem, 6vw, 2.8rem);
+  font-weight: 500; color: var(--text);
+  line-height: 1.2; letter-spacing: -.3px;
+}
+
+/* Answer zone */
+#a-zone {
+  margin-top: 16px;
+  display: none; flex-direction: column; align-items:center; gap: 10px;
+  border-top: 1.5px solid var(--border);
+  padding-top: 18px; text-align: center;
+}
+#a-zone.show { display:flex; animation: fadeUp .25s ease; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+.prep-display {
+  display: flex; align-items:center; gap: 8px; flex-wrap: wrap; justify-content:center;
+}
+.prep-main {
+  font-family: 'Lora', serif;
+  font-size: clamp(1.8rem, 6vw, 2.8rem);
+  font-weight: 600; color: #fff;
+  padding: 4px 20px; border-radius: 10px;
+  line-height: 1.1;
+}
+.prep-alt {
+  font-family: 'DM Sans', sans-serif;
+  font-size: .9rem; font-weight: 600;
+  padding: 4px 12px; border-radius: 8px;
+  color: #fff; opacity: .7;
+}
+#a-sentence {
+  font-size: clamp(.8rem, 2.3vw, .92rem);
+  color: var(--text); font-family: 'Lora', serif;
+  font-style: italic; line-height: 1.6;
+  max-width: 340px;
+}
+.a-note {
+  font-size: .7rem; font-weight: 600; letter-spacing: .5px;
+  text-transform: uppercase; border-radius: 4px; padding: 3px 10px;
+  font-family: 'DM Sans', sans-serif;
+}
+.n-pad  { background: #E8F5EE; color: #2E7A4E; }
+.n-col  { background: #FDECEA; color: #B84040; }
+.n-warn { background: #FEF3E2; color: #B87820; }
+.n-same { background: #E8F2FD; color: #2860A8; }
+
+/* ── SHOW ANSWER BTN ────────────────────────────── */
+#show-btn-wrap { padding: 16px 24px 20px; flex-shrink:0; display:flex; justify-content:center; }
+#show-btn {
+  background: var(--rose-light); color: var(--rose-dark);
+  border: 1.5px solid #DDB8BC; border-radius: 50px;
+  padding: 9px 28px; font-size: .82rem; font-weight: 600;
+  cursor: pointer; letter-spacing: .3px;
+  font-family: 'DM Sans', sans-serif;
+  transition: all .2s; white-space: nowrap;
+}
+#show-btn:hover { background: var(--rose); color: #fff; border-color: var(--rose); }
+#show-btn:active { transform: scale(.96); }
+#show-btn.answered {
+  background: #EDF4EE; color: #4A8C5A;
+  border-color: #C0DEC8;
+}
+
+/* ── BOTTOM NAV ─────────────────────────────────── */
+#bottomnav {
+  padding: 10px 20px 18px;
+  display: flex; align-items: center; justify-content: center;
+  gap: 12px; flex-shrink: 0;
+}
+.nav-btn {
+  width: 44px; height: 44px; border-radius: 12px;
+  background: var(--card); border: 1.5px solid var(--border);
+  color: var(--muted); font-size: 17px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .2s; font-family: 'DM Sans', sans-serif;
+  box-shadow: var(--shadow-sm);
+}
+.nav-btn:hover { color: var(--text); border-color: var(--rose); background: var(--rose-light); }
+.nav-btn:active { transform: scale(.92); }
+.nav-btn:disabled { opacity: .35; cursor: default; pointer-events:none; }
+#card-counter {
+  font-family: 'Lora', serif;
+  font-size: .88rem; color: var(--muted);
+  min-width: 70px; text-align: center; font-style: italic;
+}
+
+/* ── DONE SCREEN ────────────────────────────────── */
+#done-screen {
+  display: none; position: absolute; inset: 0; z-index: 20;
+  background: var(--bg); flex-direction:column;
+  align-items:center; justify-content:center; gap:20px;
+  text-align:center; padding:32px;
+}
+#done-screen.show { display:flex; animation: fadeUp .3s ease; }
+.done-emoji { font-size: 3.5rem; }
+.done-title { font-family:'Lora',serif; font-size:1.8rem; font-weight:500; color:var(--text); }
+.done-sub   { font-size:.9rem; color:var(--muted); font-family:'Lora',serif; font-style:italic; }
+#restart-btn {
+  background: var(--rose); color: #fff; border: none;
+  border-radius: 50px; padding: 12px 32px; font-size: .9rem;
+  font-weight: 600; cursor: pointer; font-family:'DM Sans',sans-serif;
+  transition: all .2s; margin-top: 8px;
+  box-shadow: 0 4px 14px rgba(201,123,132,.35);
+}
+#restart-btn:hover { background: var(--rose-dark); }
+#restart-btn:active { transform: scale(.95); }
+
+/* ── CARD ENTER ANIMATION ───────────────────────── */
+@keyframes cardIn { from { opacity:0; transform:translateY(14px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+.card-enter { animation: cardIn .28s cubic-bezier(.34,1.4,.64,1) forwards; }
+
+/* ── PREP COLORS ────────────────────────────────── */
+.c-DE     { background: var(--prep-de); }
+.c-COM    { background: var(--prep-com); }
+.c-A      { background: var(--prep-a); }
+.c-EM     { background: var(--prep-em); }
+.c-POR    { background: var(--prep-por); }
+.c-PARA   { background: var(--prep-para); }
+.c-SEM    { background: var(--prep-sem); }
+.c-MULTI  { background: var(--prep-multi); }
+.c-AO    { background: var(--prep-a); }
+
+/* ── FIGURAS COLORS ─────────────────────────────── */
+.c-f1 { background: #7C5CBF; } /* purple  — fig. palavra */
+.c-f2 { background: #2E7EA8; } /* blue    — fig. som    */
+.c-f3 { background: #C47B2C; } /* amber   — fig. pensam.*/
+.c-f4 { background: #3A8C5C; } /* green   — fig. constr.*/
+.c-f5 { background: #B85480; } /* pink    — fig. mista  */
+.c-f6 { background: #5460B8; } /* indigo  */
+.c-f7 { background: #B8543A; } /* rust    */
+.c-f8 { background: #5A8C3A; } /* lime    */
+
+/* Definition-style badge (wider text, smaller font) */
+.prep-main.is-def {
+  font-family: 'Lora', serif !important;
+  font-size: clamp(.95rem, 3vw, 1.3rem) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  padding: 8px 20px !important;
+  border-radius: 10px !important;
+  max-width: 320px;
+  line-height: 1.3;
+  font-style: italic;
+}
+
+/* ── MOBILE ─────────────────────────────────────── */
+@media (max-width:480px) {
+  #card { min-height: 280px; }
+  .card-inner { padding: 16px 18px 18px; }
+  #show-btn-wrap { padding: 12px 18px 14px; }
+}
+
+/* ── SYLLABLE DISPLAY ───────────────────────────── */
+#a-syllables {
+  display: flex; align-items: center; justify-content: center;
+  flex-wrap: wrap; gap: 2px;
+  padding: 4px 0 2px;
+}
+.syl {
+  font-family: 'Lora', serif;
+  font-size: clamp(1.6rem, 5.5vw, 2.4rem);
+  font-weight: 500; color: var(--muted); letter-spacing: .5px;
+  line-height: 1.2;
+}
+.syl.tonic {
+  color: #D13C1E;
+  font-weight: 700;
+  font-size: clamp(1.9rem, 6.5vw, 2.9rem);
+  position: relative;
+}
+.syl.tonic::after {
+  content: '';
+  position: absolute; bottom: -3px; left: 0; right: 0;
+  height: 3px; background: #D13C1E; border-radius: 2px;
+  opacity: .6;
+}
+.syl-dot {
+  font-family: 'Lora', serif;
+  font-size: clamp(1rem, 3vw, 1.5rem);
+  color: var(--border); font-weight: 400;
+  line-height: 1.8; align-self: center;
+  padding: 0 1px;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div id="deck-tabs">
+      <button class="dtab active" id="tab-nom" onclick="switchDeck('nominal')">🏷️ Nominal</button>
+      <button class="dtab"        id="tab-vrb" onclick="switchDeck('verbal')">🎬 Verbal</button>
+      <button class="dtab"        id="tab-fig" onclick="switchDeck('figuras')">✨ Figuras</button>
+      <button class="dtab"        id="tab-sil" onclick="switchDeck('silabas')">🔤 Sílabas</button>
+    </div>
+    <div id="topbar-right">
+      <span id="prog-text">1 / 56</span>
+      <button id="shuffle-btn" onclick="shuffleDeck()" title="Embaralhar">⇄</button>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div id="progress-wrap">
+    <div id="progress-track"><div id="progress-fill" style="width:0%"></div></div>
+  </div>
+
+  <!-- STAGE -->
+  <div id="stage">
+
+    <!-- CARD STACK -->
+    <div id="card-stack">
+      <div class="card-ghost card-ghost-2"></div>
+      <div class="card-ghost card-ghost-1"></div>
+
+      <div id="card">
+        <div class="card-stripe"></div>
+        <div class="card-inner">
+          <div class="q-label">Q.</div>
+          <div class="card-cat" id="card-cat">Categoria</div>
+
+          <!-- QUESTION -->
+          <div id="q-zone">
+            <div id="q-word">orgulhoso/a</div>
+          </div>
+
+          <!-- ANSWER (hidden until revealed) -->
+          <div id="a-zone">
+            <div class="prep-display">
+              <div class="prep-main c-DE" id="a-prep">DE</div>
+              <div class="prep-alt c-DE" id="a-alt" style="display:none"></div>
+            </div>
+            <div id="a-syllables" style="display:none"></div>
+            <div id="a-sentence"></div>
+            <div id="a-note" class="a-note" style="display:none"></div>
+          </div>
+        </div>
+
+        <!-- SHOW ANSWER BUTTON -->
+        <div id="show-btn-wrap">
+          <button id="show-btn" onclick="revealAnswer()">Mostrar Resposta</button>
+        </div>
+      </div><!-- /#card -->
+
+    </div><!-- /#card-stack -->
+
+    <!-- DONE SCREEN -->
+    <div id="done-screen">
+      <div class="done-emoji">✨</div>
+      <div class="done-title" id="done-title">Baralho concluído!</div>
+      <div class="done-sub" id="done-sub">Você estudou todos os cards.</div>
+      <button id="restart-btn" onclick="restartDeck()">Reiniciar baralho</button>
+    </div>
+
+  </div><!-- /#stage -->
+
+  <!-- BOTTOM NAV -->
+  <div id="bottomnav">
+    <button class="nav-btn" id="btn-prev" onclick="prevCard()" disabled>←</button>
+    <div id="card-counter">1 de 56</div>
+    <button class="nav-btn" id="btn-next" onclick="nextCard()">→</button>
+  </div>
+
+</div><!-- /#app -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════
+const PREP_CLASS = {
+  'DE':'c-DE','COM':'c-COM','A':'c-A','EM':'c-EM','POR':'c-POR',
+  'PARA':'c-PARA','SEM PREP.':'c-SEM','MÚLTIPLAS':'c-MULTI',
+  'AO/À':'c-AO','DE/POR':'c-MULTI','A/PARA':'c-MULTI','A/COM':'c-MULTI',
+  'DE/COM':'c-MULTI','EM/PARA':'c-MULTI','DE/A':'c-MULTI','COM/A':'c-MULTI',
+  'A + pessoa':'c-A','SEM (coisa)':'c-SEM','POR/DE':'c-MULTI',
+};
+
+const nominal = [
+  // SENTIMENTOS
+  { cat:'Sentimento', word:'orgulhoso/a', prep:'DE', alt:'', sentence:'"Ela ficou orgulhosa DE sua conquista."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Sentimento', word:'ansioso/a', prep:'POR', alt:'PARA', sentence:'"Estou ansioso POR notícias. / Ansiosa PARA começar."', note:'dois usos', noteType:'n-same' },
+  { cat:'Sentimento', word:'satisfeito/a', prep:'COM', alt:'', sentence:'"Ficou satisfeita COM o resultado."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Sentimento', word:'insatisfeito/a', prep:'COM', alt:'', sentence:'"Insatisfeito COM o serviço prestado."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'entusiasmado/a', prep:'COM', alt:'', sentence:'"Entusiasmada COM o novo projeto musical."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'preocupado/a', prep:'COM', alt:'', sentence:'"Preocupado COM o futuro da banda."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'cansado/a', prep:'DE', alt:'COM', sentence:'"Cansado DE esperar. / Cansada COM tanto barulho."', note:'dois usos', noteType:'n-same' },
+  { cat:'Sentimento', word:'envergonhado/a', prep:'DE', alt:'', sentence:'"Envergonhado DE seu comportamento no palco."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'encantado/a', prep:'COM', alt:'', sentence:'"Encantada COM a apresentação do artista."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'apaixonado/a', prep:'POR', alt:'', sentence:'"Apaixonado PELA música nordestina."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'triste', prep:'COM', alt:'DE', sentence:'"Triste COM a notícia. / Triste DE não ter ido."', note:'dois usos', noteType:'n-same' },
+  { cat:'Sentimento', word:'furioso/a', prep:'COM', alt:'', sentence:'"Furiosa COM a decisão da gravadora."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'agradecido/a', prep:'A', alt:'POR', sentence:'"Agradecido A você. / Agradecida PELA ajuda."', note:'dois usos', noteType:'n-same' },
+  { cat:'Sentimento', word:'arrependido/a', prep:'DE', alt:'', sentence:'"Arrependida DE não ter estudado o suficiente."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'animado/a', prep:'COM', alt:'PARA', sentence:'"Animado COM a ideia. / Animada PARA cantar."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'decepcionado/a', prep:'COM', alt:'', sentence:'"Decepcionado COM o resultado final."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'impressionado/a', prep:'COM', alt:'', sentence:'"Impressionada COM a qualidade da letra."', note:'', noteType:'' },
+  { cat:'Sentimento', word:'fascinado/a', prep:'COM', alt:'POR', sentence:'"Fascinado COM o baião desde criança."', note:'', noteType:'' },
+  // COMPARAÇÃO
+  { cat:'Comparação', word:'diferente', prep:'DE', alt:'', sentence:'"Esse estilo é diferente DE tudo que já ouvi."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Comparação', word:'semelhante', prep:'A', alt:'COM', sentence:'"É semelhante A um samba de raiz."', note:'', noteType:'' },
+  { cat:'Comparação', word:'parecido/a', prep:'COM', alt:'', sentence:'"Parecido COM o pai no jeito de cantar."', note:'', noteType:'' },
+  { cat:'Comparação', word:'superior', prep:'A', alt:'', sentence:'"A qualidade é superior A dos concorrentes."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Comparação', word:'inferior', prep:'A', alt:'', sentence:'"O resultado ficou inferior AO esperado."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Comparação', word:'anterior', prep:'A', alt:'', sentence:'"Anterior A esse álbum, havia dois EPs lançados."', note:'', noteType:'' },
+  { cat:'Comparação', word:'posterior', prep:'A', alt:'', sentence:'"A segunda fase foi posterior AO sucesso do single."', note:'', noteType:'' },
+  { cat:'Comparação', word:'próximo/a', prep:'DE', alt:'A', sentence:'"Próximo DE casa. / Próximo A mim durante o show."', note:'dois usos', noteType:'n-same' },
+  { cat:'Comparação', word:'distante', prep:'DE', alt:'', sentence:'"Distante DE qualquer clichê musical contemporâneo."', note:'', noteType:'' },
+  // CAPACIDADE
+  { cat:'Capacidade', word:'capaz', prep:'DE', alt:'', sentence:'"Capaz DE compor uma música em apenas 10 minutos."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Capacidade', word:'incapaz', prep:'DE', alt:'', sentence:'"Incapaz DE mentir sobre o que realmente sente."', note:'', noteType:'' },
+  { cat:'Capacidade', word:'apto/a', prep:'A', alt:'PARA', sentence:'"Apto A exercer a função. / Apta PARA o cargo."', note:'', noteType:'' },
+  { cat:'Capacidade', word:'hábil', prep:'EM', alt:'PARA', sentence:'"Hábil EM negociações. / Hábil PARA resolver conflitos."', note:'', noteType:'' },
+  { cat:'Capacidade', word:'especialista', prep:'EM', alt:'', sentence:'"Especialista EM música nordestina e forró."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Capacidade', word:'entendido/a', prep:'EM', alt:'', sentence:'"Entendido EM produção de beats eletrônicos."', note:'', noteType:'' },
+  { cat:'Capacidade', word:'dependente', prep:'DE', alt:'', sentence:'"Dependente DE tecnologia para quase tudo."', note:'', noteType:'' },
+  { cat:'Capacidade', word:'independente', prep:'DE', alt:'', sentence:'"Independente DE aprovação alheia para criar."', note:'', noteType:'' },
+  { cat:'Capacidade', word:'passível', prep:'DE', alt:'', sentence:'"A decisão é passível DE recurso judicial."', note:'', noteType:'' },
+  // POSIÇÃO
+  { cat:'Posição & Opinião', word:'contrário/a', prep:'A', alt:'', sentence:'"Sou contrário A essa ideia do produtor."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Posição & Opinião', word:'favorável', prep:'A', alt:'', sentence:'"Estou favorável AO novo projeto do grupo."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Posição & Opinião', word:'certo/a (convicto)', prep:'DE', alt:'', sentence:'"Estou certo DE que o álbum vai funcionar."', note:'', noteType:'' },
+  { cat:'Posição & Opinião', word:'convicto/a', prep:'DE', alt:'', sentence:'"Convicto DE sua total inocência no caso."', note:'', noteType:'' },
+  { cat:'Posição & Opinião', word:'ciente', prep:'DE', alt:'', sentence:'"Ciente DE todos os riscos envolvidos no projeto."', note:'', noteType:'' },
+  { cat:'Posição & Opinião', word:'consciente', prep:'DE', alt:'', sentence:'"Consciente DE seu papel como artista e cidadão."', note:'', noteType:'' },
+  { cat:'Posição & Opinião', word:'curioso/a', prep:'SOBRE', alt:'', sentence:'"Curioso SOBRE a origem histórica do baião."', note:'', noteType:'' },
+  // RELAÇÃO
+  { cat:'Relação', word:'acostumado/a', prep:'COM', alt:'A', sentence:'"Acostumado COM turnês longas. / Acostumada A dormir tarde."', note:'dois usos', noteType:'n-same' },
+  { cat:'Relação', word:'adequado/a', prep:'A', alt:'', sentence:'"Adequada A todos os públicos e faixas etárias."', note:'padrão (≠ PARA)', noteType:'n-pad' },
+  { cat:'Relação', word:'compatível', prep:'COM', alt:'', sentence:'"Compatível COM todos os dispositivos modernos."', note:'', noteType:'' },
+  { cat:'Relação', word:'incompatível', prep:'COM', alt:'', sentence:'"Incompatível COM o sistema operacional atual."', note:'', noteType:'' },
+  { cat:'Relação', word:'relacionado/a', prep:'A', alt:'COM', sentence:'"Relacionado A questões de identidade cultural."', note:'', noteType:'' },
+  { cat:'Relação', word:'fiel', prep:'A', alt:'', sentence:'"Fiel A seus princípios artísticos desde o início."', note:'', noteType:'' },
+  { cat:'Relação', word:'leal', prep:'A', alt:'', sentence:'"Leal A seus amigos de infância sem exceção."', note:'', noteType:'' },
+  { cat:'Relação', word:'grato/a', prep:'A', alt:'POR', sentence:'"Grato A você. / Grato PELA grande oportunidade."', note:'dois usos', noteType:'n-same' },
+  { cat:'Relação', word:'sensível', prep:'A', alt:'', sentence:'"Sensível A críticas e elogios em igual medida."', note:'', noteType:'' },
+  { cat:'Relação', word:'indiferente', prep:'A', alt:'', sentence:'"Indiferente A opiniões que não constroem nada."', note:'', noteType:'' },
+  { cat:'Relação', word:'propenso/a', prep:'A', alt:'', sentence:'"Propenso A repetir os mesmos erros do passado."', note:'', noteType:'' },
+  { cat:'Relação', word:'sujeito/a', prep:'A', alt:'', sentence:'"Sujeito A variações climáticas durante a turnê."', note:'', noteType:'' },
+  // DESEJO
+  { cat:'Desejo & Intensidade', word:'ávido/a', prep:'DE', alt:'POR', sentence:'"Ávido DE / POR conhecimento e novas experiências."', note:'dois usos', noteType:'n-same' },
+  { cat:'Desejo & Intensidade', word:'sedento/a', prep:'DE', alt:'POR', sentence:'"Sedento DE / POR justiça na indústria musical."', note:'dois usos', noteType:'n-same' },
+];
+
+const verbal = [
+  // COM DE
+  { cat:'Verbo + DE', word:'gostar', prep:'DE', alt:'', sentence:'"Gosto DE samba e baião — sempre gostei."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Verbo + DE', word:'precisar', prep:'DE', alt:'', sentence:'"Preciso DE mais tempo para ensaiar a música."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'necessitar', prep:'DE', alt:'', sentence:'"Necessito DE apoio para continuar o projeto."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'discordar', prep:'DE', alt:'', sentence:'"Discordei DE tudo que ele disse na reunião."', note:'padrão ≠ COM', noteType:'n-pad' },
+  { cat:'Verbo + DE', word:'depender', prep:'DE', alt:'', sentence:'"O sucesso depende DE muita prática diária."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'duvidar', prep:'DE', alt:'', sentence:'"Duvido DE suas reais intenções artísticas."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'abrir mão', prep:'DE', alt:'', sentence:'"Abriu mão DE tudo para perseguir seu sonho."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'abdicar', prep:'DE', alt:'', sentence:'"Abdicou DE sua posição de liderança na banda."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'prescindir', prep:'DE', alt:'', sentence:'"Prescindimos DE formalidades neste espaço criativo."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'lembrar-se', prep:'DE', alt:'', sentence:'"Lembrei-me DE cada detalhe daquela apresentação."', note:'forma pronominal', noteType:'n-pad' },
+  { cat:'Verbo + DE', word:'esquecer-se', prep:'DE', alt:'', sentence:'"Esqueceu-se DE enviar o áudio para o produtor."', note:'forma pronominal', noteType:'n-pad' },
+  { cat:'Verbo + DE', word:'tratar (versar)', prep:'DE', alt:'', sentence:'"O texto trata DE identidade cultural nordestina."', note:'sentido: versar sobre', noteType:'n-same' },
+  { cat:'Verbo + DE', word:'cuidar', prep:'DE', alt:'', sentence:'"Cuida DE todos os detalhes de cada show."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'desfrutar', prep:'DE', alt:'', sentence:'"Desfrutou DE cada momento precioso da turnê."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'participar', prep:'DE', alt:'', sentence:'"Participou DE todos os ensaios sem faltar."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'desistir', prep:'DE', alt:'', sentence:'"Desistiu DE entrar no reality musical por princípios."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'aproximar-se', prep:'DE', alt:'', sentence:'"Aproximou-se DE seu ídolo no backstage do festival."', note:'', noteType:'' },
+  { cat:'Verbo + DE', word:'gostar / desfrutar', prep:'DE', alt:'', sentence:'"Gosta DE explorar ritmos afro-brasileiros."', note:'', noteType:'' },
+  // COM COM
+  { cat:'Verbo + COM', word:'concordar', prep:'COM', alt:'', sentence:'"Concordo COM a sua proposta criativa."', note:'padrão ≠ DE/disso', noteType:'n-pad' },
+  { cat:'Verbo + COM', word:'contar (confiar)', prep:'COM', alt:'', sentence:'"Conta COM meu apoio incondicional sempre."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'lidar', prep:'COM', alt:'', sentence:'"Lida COM pressão de forma muito natural."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'trabalhar (área)', prep:'COM', alt:'', sentence:'"Trabalha COM produção musical independente."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'simpatizar', prep:'COM', alt:'', sentence:'"Simpatizou COM a proposta da nova gravadora."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'antipatizar', prep:'COM', alt:'', sentence:'"Antipatizou COM ele desde o primeiro encontro."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'deparar-se', prep:'COM', alt:'', sentence:'"Deparou-se COM uma realidade mais difícil."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'preocupar-se', prep:'COM', alt:'', sentence:'"Preocupou-se COM a qualidade do áudio final."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'comprometer-se', prep:'COM', alt:'', sentence:'"Comprometeu-se COM a causa da cultura regional."', note:'', noteType:'' },
+  { cat:'Verbo + COM', word:'implicar (birra)', prep:'COM', alt:'', sentence:'"Para de implicar COM seu irmão sem motivo."', note:'sentido: ter birra', noteType:'n-warn' },
+  // COM A
+  { cat:'Verbo + A', word:'obedecer', prep:'A', alt:'', sentence:'"Obedece A todas as regras da gravadora."', note:'padrão (≠ sem prep.)', noteType:'n-pad' },
+  { cat:'Verbo + A', word:'desobedecer', prep:'A', alt:'', sentence:'"Desobedeceu A todas as orientações do diretor."', note:'', noteType:'' },
+  { cat:'Verbo + A', word:'preferir... A', prep:'A', alt:'', sentence:'"Prefiro samba A funk em qualquer situação."', note:'padrão ≠ DO QUE', noteType:'n-pad' },
+  { cat:'Verbo + A', word:'resistir', prep:'A', alt:'', sentence:'"Resistiu A todas as pressões externas impostas."', note:'', noteType:'' },
+  { cat:'Verbo + A', word:'responder (reagir)', prep:'A', alt:'', sentence:'"Respondeu A cada pergunta com muita calma."', note:'sentido: dar resposta', noteType:'n-same' },
+  { cat:'Verbo + A', word:'atender (solicitação)', prep:'A', alt:'', sentence:'"Atendeu A todos os pedidos carinhosos dos fãs."', note:'norma-padrão', noteType:'n-pad' },
+  { cat:'Verbo + A ⚠️', word:'aspirar A (almejar)', prep:'A', alt:'', sentence:'"Aspira A uma carreira artística internacional."', note:'sentido: almejar', noteType:'n-warn' },
+  { cat:'Verbo + A ⚠️', word:'visar A (objetivar)', prep:'A', alt:'', sentence:'"O projeto visa A melhorar o ensino público."', note:'sentido: ter como objetivo', noteType:'n-warn' },
+  { cat:'Verbo + A ⚠️', word:'assistir A (ver)', prep:'A', alt:'', sentence:'"Assistimos AO show incrível na sexta-feira."', note:'sentido: ver/presenciar', noteType:'n-warn' },
+  { cat:'Verbo + A', word:'recorrer', prep:'A', alt:'', sentence:'"Recorreu A um advogado especialista na área."', note:'', noteType:'' },
+  { cat:'Verbo + A', word:'aderir', prep:'A', alt:'', sentence:'"Aderiu AO novo projeto cultural com entusiasmo."', note:'', noteType:'' },
+  { cat:'Verbo + A', word:'aludir', prep:'A', alt:'', sentence:'"O compositor aludiu A sua infância na letra."', note:'', noteType:'' },
+  { cat:'Verbo + A', word:'equivaler', prep:'A', alt:'', sentence:'"Esse esforço equivale A anos de pura dedicação."', note:'', noteType:'' },
+  { cat:'Verbo + A', word:'propor-se', prep:'A', alt:'', sentence:'"Propôs-se A reescrever toda a letra da música."', note:'', noteType:'' },
+  // COM EM
+  { cat:'Verbo + EM', word:'insistir', prep:'EM', alt:'', sentence:'"Insistiu EM tocar ao vivo em grandes festivais."', note:'', noteType:'' },
+  { cat:'Verbo + EM', word:'persistir', prep:'EM', alt:'', sentence:'"Persistiu EM seu propósito musical sem desistir."', note:'', noteType:'' },
+  { cat:'Verbo + EM', word:'empenhar-se', prep:'EM', alt:'', sentence:'"Empenhou-se EM cada ensaio com total dedicação."', note:'', noteType:'' },
+  { cat:'Verbo + EM', word:'investir (esforço)', prep:'EM', alt:'', sentence:'"Investiu EM sua formação musical por anos."', note:'', noteType:'' },
+  { cat:'Verbo + EM', word:'acreditar', prep:'EM', alt:'', sentence:'"Acredita EM seu próprio talento e potencial."', note:'', noteType:'' },
+  { cat:'Verbo + EM', word:'confiar', prep:'EM', alt:'', sentence:'"Confia EM sua equipe de produção inteiramente."', note:'', noteType:'' },
+  { cat:'Verbo + EM', word:'crer', prep:'EM', alt:'', sentence:'"Crê EM dias melhores para o mercado musical."', note:'', noteType:'' },
+  { cat:'Verbo + EM', word:'pensar (refletir)', prep:'EM', alt:'', sentence:'"Pensa EM mudar completamente seu estilo musical."', note:'sentido: refletir sobre', noteType:'n-same' },
+  { cat:'Verbo + EM', word:'especializar-se', prep:'EM', alt:'', sentence:'"Especializou-se EM música eletrônica experimental."', note:'', noteType:'' },
+  // COM POR
+  { cat:'Verbo + POR', word:'ansiar', prep:'POR', alt:'', sentence:'"Ansiava POR um reconhecimento nacional merecido."', note:'', noteType:'' },
+  { cat:'Verbo + POR', word:'optar', prep:'POR', alt:'', sentence:'"Optou POR um estilo musical mais suave e delicado."', note:'', noteType:'' },
+  { cat:'Verbo + POR', word:'responsabilizar-se', prep:'POR', alt:'', sentence:'"Responsabiliza-se PELO projeto inteiro e sua execução."', note:'', noteType:'' },
+  { cat:'Verbo + POR', word:'zelar', prep:'POR', alt:'', sentence:'"Zela PELA qualidade sonora em cada detalhe."', note:'', noteType:'' },
+  { cat:'Verbo + POR', word:'lutar / batalhar', prep:'POR', alt:'', sentence:'"Lutou PELA visibilidade da música regional brasileira."', note:'', noteType:'' },
+  { cat:'Verbo + POR ⚠️', word:'responder (responsável)', prep:'POR', alt:'', sentence:'"Responde PELOS atos de toda a banda sempre."', note:'sentido: ser responsável', noteType:'n-warn' },
+  // SEM PREP
+  { cat:'Sem preposição ⚠️', word:'namorar', prep:'SEM PREP.', alt:'', sentence:'"Ela namora um músico muito talentoso." (sem COM)', note:'padrão ≠ namorar COM', noteType:'n-pad' },
+  { cat:'Sem preposição ⚠️', word:'implicar (acarretar)', prep:'SEM PREP.', alt:'', sentence:'"Isso implica grandes mudanças na carreira." (sem EM)', note:'padrão ≠ implica EM', noteType:'n-pad' },
+  { cat:'Sem preposição ⚠️', word:'aspirar (sugar)', prep:'SEM PREP.', alt:'', sentence:'"Aspirou o pó do tapete do camarim." (sem A)', note:'sentido: ação física', noteType:'n-warn' },
+  { cat:'Sem preposição ⚠️', word:'agradar (satisfazer)', prep:'SEM PREP.', alt:'', sentence:'"A música agradou o público inteiro." (sem A)', note:'sentido: contentar', noteType:'n-warn' },
+  { cat:'Sem preposição ⚠️', word:'assistir (socorrer)', prep:'SEM PREP.', alt:'', sentence:'"O médico assistiu o paciente com cuidado." (sem A)', note:'sentido: amparar', noteType:'n-warn' },
+  // PESSOA vs COISA
+  { cat:'Pessoa × Coisa ⚠️', word:'pagar A / pagar', prep:'A + pessoa', alt:'SEM (coisa)', sentence:'"Pagou A todos os músicos. / Pagou a conta do estúdio."', note:'pessoa = A / coisa = sem prep.', noteType:'n-warn' },
+  { cat:'Pessoa × Coisa ⚠️', word:'perdoar A / perdoar', prep:'A + pessoa', alt:'SEM (coisa)', sentence:'"Perdoou A seu parceiro. / Perdoou a traição cometida."', note:'pessoa = A / coisa = sem prep.', noteType:'n-warn' },
+  { cat:'Pessoa × Coisa ⚠️', word:'agradecer A / agradecer', prep:'A + pessoa', alt:'SEM (coisa)', sentence:'"Agradeço A você. / Agradeço o convite generoso."', note:'pessoa = A / coisa = sem prep.', noteType:'n-warn' },
+  { cat:'Pessoa × Coisa ⚠️', word:'querer bem/mal A', prep:'A', alt:'', sentence:'"Quero bem A você de coração." (afeto, carinho)', note:'sentido: afeto ou animosidade', noteType:'n-warn' },
+  { cat:'Pessoa × Coisa ⚠️', word:'agradar A (mimar)', prep:'A', alt:'', sentence:'"Agradou A seu maior fã no camarim após o show."', note:'sentido: fazer carinho, mimar', noteType:'n-warn' },
+];
+
+const figuras = [
+  // FIGURAS DE PALAVRA
+  { cat:'Figura de Palavra', word:'Metáfora',      color:'c-f1', def:'Comparação implícita — sem "como" ou "tal qual".',   sentence:'"Sua voz é mel derramado sobre o silêncio."' },
+  { cat:'Figura de Palavra', word:'Comparação',    color:'c-f1', def:'Comparação explícita — usa "como", "tal qual", "assim como".',  sentence:'"Sua voz é doce como mel."' },
+  { cat:'Figura de Palavra', word:'Metonímia',     color:'c-f1', def:'Troca uma palavra por outra com relação de proximidade (parte ↔ todo, autor ↔ obra, marca ↔ produto).',  sentence:'"Comi no McDonald\'s." / "Li Machado de Assis."' },
+  { cat:'Figura de Palavra', word:'Catacrese',     color:'c-f1', def:'Uso de uma expressão "desgastada" que perdeu o sentido metafórico original.', sentence:'"O pé da mesa." / "A asa da xícara."' },
+  { cat:'Figura de Palavra', word:'Sinestesia',    color:'c-f5', def:'Mistura de sentidos diferentes (visão, olfato, tato, paladar, audição) numa mesma expressão.', sentence:'"Um perfume ensurdecedor tomou conta do ambiente."' },
+  { cat:'Figura de Palavra', word:'Perífrase',     color:'c-f1', def:'Substituir o nome de algo/alguém por uma expressão que o descreve — um "apelido" descritivo.', sentence:'"O Rei do Baião" (= Luiz Gonzaga). / "A cidade maravilhosa" (= Rio de Janeiro)."' },
+  // FIGURAS DE SOM
+  { cat:'Figura de Som',     word:'Aliteração',    color:'c-f2', def:'Repetição de sons consonantais (consoantes) no início ou interior das palavras.', sentence:'"O rato roeu a roupa do rei de Roma."' },
+  { cat:'Figura de Som',     word:'Assonância',    color:'c-f2', def:'Repetição de sons vocálicos (vogais), criando musicalidade no texto.', sentence:'"Sou um pássaro de pano plantado no ar." (repetição do A)'  },
+  { cat:'Figura de Som',     word:'Onomatopeia',   color:'c-f2', def:'Palavras que imitam sons da natureza, animais ou objetos — sons "escritos".', sentence:'"O sino faz blém-blém." / "O cachorro faz au-au."' },
+  { cat:'Figura de Som',     word:'Paronomásia',   color:'c-f2', def:'Trocadilho — aproximação de palavras com sons parecidos mas sentidos diferentes (jogo de palavras).', sentence:'"Quem com ferro fere, com ferro será ferido."' },
+  // FIGURAS DE PENSAMENTO
+  { cat:'Figura de Pensamento', word:'Ironia',     color:'c-f3', def:'Afirmar o contrário do que se quer dizer — o sentido real é oposto ao literal.', sentence:'"Que dia lindo!" (dito em dia de chuva e frio).' },
+  { cat:'Figura de Pensamento', word:'Antítese',   color:'c-f3', def:'Aproximação de ideias contrárias, opostos colocados lado a lado.', sentence:'"O amor é fogo que arde sem se ver."' },
+  { cat:'Figura de Pensamento', word:'Paradoxo',   color:'c-f3', def:'Ideias que parecem absurdas ou contraditórias mas expressam uma verdade — se anulam e se completam.', sentence:'"Morro de amor pela vida." / "Sei que nada sei."' },
+  { cat:'Figura de Pensamento', word:'Hipérbole',  color:'c-f3', def:'Exagero intencional para intensificar uma ideia ou sentimento.', sentence:'"Já te disse isso um milhão de vezes!"' },
+  { cat:'Figura de Pensamento', word:'Eufemismo',  color:'c-f3', def:'Substituir uma expressão rude, triste ou desagradável por outra mais suave.', sentence:'"Ele passou dessa para melhor." (= morreu).' },
+  { cat:'Figura de Pensamento', word:'Lítotes',    color:'c-f3', def:'Intensificar uma ideia usando a negação do contrário — afirmar algo negando o oposto.', sentence:'"Ele não é nenhum idiota." (= ele é inteligente).' },
+  { cat:'Figura de Pensamento', word:'Gradação',   color:'c-f3', def:'Sequência de palavras em progressão crescente ou decrescente de sentido ou intensidade.', sentence:'"Vim, vi, venci." / "Um grito, uma voz, um sussurro, o silêncio."' },
+  // FIGURAS DE CONSTRUÇÃO
+  { cat:'Figura de Construção', word:'Anáfora',    color:'c-f4', def:'Repetição intencional de uma palavra ou expressão no início de frases ou versos seguidos.', sentence:'"Amor é fogo. Amor é chuva. Amor é tempestade."' },
+  { cat:'Figura de Construção', word:'Elipse',     color:'c-f4', def:'Omissão de um termo que pode ser facilmente subentendido pelo contexto.', sentence:'"João comprou pão; Maria, leite." (omitiu "comprou").' },
+  { cat:'Figura de Construção', word:'Apostrofe',  color:'c-f4', def:'Invocação direta de um ser (ausente, morto, abstrato ou celestial) durante o discurso.', sentence:'"Ó mar salgado, quanto do teu sal são lágrimas de Portugal!"' },
+  { cat:'Figura de Construção', word:'Personificação', color:'c-f4', def:'Atribuir características, sentimentos ou ações humanas a objetos, animais ou ideias.', sentence:'"A lua me sorriu esta noite." / "O vento suspirou entre as árvores."' },
+  { cat:'Figura de Construção', word:'Neologismo', color:'c-f8', def:'Criação de palavras novas, seja por invenção ou por adaptação de termos estrangeiros.', sentence:'"Vou dar um google nisso." / "Estou sem vibe hoje."' },
+];
+
+// helper: s(type, word, syllables_array, tonic_index)
+// type: 'pro' | 'par' | 'oxi'
+const T = {
+  pro: { label:'Proparoxítona', color:'#7C5CBF', badge:'c-f1' },
+  par: { label:'Paroxítona',    color:'#2E7EA8', badge:'c-f2' },
+  oxi: { label:'Oxítona',       color:'#C47B2C', badge:'c-f3' },
+};
+function sw(type, word, syls, tonic) {
+  return { cat:'Sílabas', word, syls, tonic, type: T[type].label, badge: T[type].badge };
+}
+
+const silabas = [
+  // ── PROPAROXÍTONAS (40) ─────────────────────────
+  sw('pro','público',     ['pú','bli','co'],       0),
+  sw('pro','médico',      ['mé','di','co'],         0),
+  sw('pro','árvore',      ['ár','vo','re'],          0),
+  sw('pro','sábado',      ['sá','ba','do'],          0),
+  sw('pro','lâmpada',     ['lâm','pa','da'],         0),
+  sw('pro','música',      ['mú','si','ca'],          0),
+  sw('pro','ótimo',       ['ó','ti','mo'],           0),
+  sw('pro','péssimo',     ['pés','si','mo'],         0),
+  sw('pro','máximo',      ['má','xi','mo'],          0),
+  sw('pro','mínimo',      ['mí','ni','mo'],          0),
+  sw('pro','único',       ['ú','ni','co'],           0),
+  sw('pro','lógico',      ['ló','gi','co'],          0),
+  sw('pro','físico',      ['fí','si','co'],          0),
+  sw('pro','químico',     ['quí','mi','co'],         0),
+  sw('pro','cérebro',     ['cé','re','bro'],         0),
+  sw('pro','fábrica',     ['fá','bri','ca'],         0),
+  sw('pro','lágrima',     ['lá','gri','ma'],         0),
+  sw('pro','página',      ['pá','gi','na'],          0),
+  sw('pro','cômodo',      ['cô','mo','do'],          0),
+  sw('pro','número',      ['nú','me','ro'],          0),
+  sw('pro','índice',      ['ín','di','ce'],          0),
+  sw('pro','ônibus',      ['ô','ni','bus'],          0),
+  sw('pro','fôlego',      ['fô','le','go'],          0),
+  sw('pro','rápido',      ['rá','pi','do'],          0),
+  sw('pro','cálculo',     ['cál','cu','lo'],         0),
+  sw('pro','século',      ['sé','cu','lo'],          0),
+  sw('pro','músculo',     ['mús','cu','lo'],         0),
+  sw('pro','título',      ['tí','tu','lo'],          0),
+  sw('pro','vértice',     ['vér','ti','ce'],         0),
+  sw('pro','época',       ['é','po','ca'],           0),
+  sw('pro','regime',      ['ré','gi','me'],          0),
+  sw('pro','glóbulo',     ['gló','bu','lo'],         0),
+  sw('pro','símbolo',     ['sím','bo','lo'],         0),
+  sw('pro','último',      ['úl','ti','mo'],          0),
+  sw('pro','vômito',      ['vô','mi','to'],          0),
+  sw('pro','trêmulo',     ['tré','mu','lo'],         0),
+  sw('pro','próximo',     ['pró','xi','mo'],         0),
+  sw('pro','rítmico',     ['rít','mi','co'],         0),
+  sw('pro','método',      ['mé','to','do'],          0),
+  sw('pro','gênero',      ['gê','ne','ro'],          0),
+
+  // ── PAROXÍTONAS (40) ───────────────────────────
+  sw('par','casa',        ['ca','sa'],               0),
+  sw('par','livro',       ['li','vro'],              0),
+  sw('par','mesa',        ['me','sa'],               0),
+  sw('par','sala',        ['sa','la'],               0),
+  sw('par','mundo',       ['mun','do'],              0),
+  sw('par','tempo',       ['tem','po'],              0),
+  sw('par','turma',       ['tur','ma'],              0),
+  sw('par','prova',       ['pro','va'],              0),
+  sw('par','verde',       ['ver','de'],              0),
+  sw('par','bolso',       ['bol','so'],              0),
+  sw('par','sonho',       ['so','nho'],              0),
+  sw('par','calma',       ['cal','ma'],              0),
+  sw('par','parque',      ['par','que'],             0),
+  sw('par','dente',       ['den','te'],              0),
+  sw('par','fonte',       ['fon','te'],              0),
+  sw('par','clube',       ['clu','be'],              0),
+  sw('par','homem',       ['ho','mem'],              0),
+  sw('par','jovem',       ['jo','vem'],              0),
+  sw('par','lápis',       ['lá','pis'],              0),
+  sw('par','vírus',       ['ví','rus'],              0),
+  sw('par','amigo',       ['a','mi','go'],           1),
+  sw('par','curso',       ['cur','so'],              0),
+  sw('par','parede',      ['pa','re','de'],          1),
+  sw('par','caderno',     ['ca','der','no'],         1),
+  sw('par','janela',      ['ja','ne','la'],          1),
+  sw('par','escola',      ['es','co','la'],          1),
+  sw('par','criança',     ['cri','an','ça'],         1),
+  sw('par','aluno',       ['a','lu','no'],           1),
+  sw('par','abrigo',      ['a','bri','go'],          1),
+  sw('par','banana',      ['ba','na','na'],          1),
+  sw('par','fazenda',     ['fa','zen','da'],         1),
+  sw('par','cabeça',      ['ca','be','ça'],          1),
+  sw('par','pessoa',      ['pes','so','a'],          1),
+  sw('par','silêncio',    ['si','lên','cio'],        1),
+  sw('par','espelho',     ['es','pe','lho'],         1),
+  sw('par','cidade',      ['ci','da','de'],          1),
+  sw('par','mensagem',    ['men','sa','gem'],        1),
+  sw('par','nível',       ['ní','vel'],              0),
+  sw('par','fácil',       ['fá','cil'],              0),
+  sw('par','ágil',        ['á','gil'],              0),
+
+  // ── OXÍTONAS (40) ──────────────────────────────
+  sw('oxi','café',        ['ca','fé'],               1),
+  sw('oxi','sofá',        ['so','fá'],               1),
+  sw('oxi','papel',       ['pa','pel'],              1),
+  sw('oxi','rapaz',       ['ra','paz'],              1),
+  sw('oxi','capaz',       ['ca','paz'],              1),
+  sw('oxi','também',      ['tam','bém'],             1),
+  sw('oxi','porém',       ['po','rém'],              1),
+  sw('oxi','além',        ['a','lém'],               1),
+  sw('oxi','valor',       ['va','lor'],              1),
+  sw('oxi','amor',        ['a','mor'],               1),
+  sw('oxi','sabor',       ['sa','bor'],              1),
+  sw('oxi','calor',       ['ca','lor'],              1),
+  sw('oxi','furor',       ['fu','ror'],              1),
+  sw('oxi','leitor',      ['lei','tor'],             1),
+  sw('oxi','doutor',      ['dou','tor'],             1),
+  sw('oxi','vivaz',       ['vi','vaz'],              1),
+  sw('oxi','atrás',       ['a','trás'],              1),
+  sw('oxi','verão',       ['ve','rão'],              1),
+  sw('oxi','coração',     ['co','ra','ção'],         2),
+  sw('oxi','ação',        ['a','ção'],               1),
+  sw('oxi','nação',       ['na','ção'],              1),
+  sw('oxi','divisão',     ['di','vi','são'],         2),
+  sw('oxi','mantém',      ['man','tém'],             1),
+  sw('oxi','contém',      ['con','tém'],             1),
+  sw('oxi','ali',         ['a','li'],                1),
+  sw('oxi','aqui',        ['a','qui'],               1),
+  sw('oxi','baú',         ['ba','ú'],                1),
+  sw('oxi','capital',     ['ca','pi','tal'],         2),
+  sw('oxi','animal',      ['a','ni','mal'],          2),
+  sw('oxi','natural',     ['na','tu','ral'],         2),
+  sw('oxi','geral',       ['ge','ral'],              1),
+  sw('oxi','principal',   ['prin','ci','pal'],       2),
+  sw('oxi','especial',    ['es','pe','cial'],        2),
+  sw('oxi','atual',       ['a','tu','al'],           2),
+  sw('oxi','feliz',       ['fe','liz'],              1),
+  sw('oxi','nariz',       ['na','riz'],              1),
+  sw('oxi','raiz',        ['ra','iz'],               1),
+  sw('oxi','chapéu',      ['cha','péu'],             1),
+  sw('oxi','você',        ['vo','cê'],               1),
+  sw('oxi','camarão',     ['ca','ma','rão'],         2),
+];
+let deck    = 'nominal';
+let cards   = [];
+let idx     = 0;
+let shown   = false;
+let history = [];
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+function initDeck(type) {
+  deck    = type;
+  const src = type === 'nominal' ? nominal : type === 'verbal' ? verbal : type === 'figuras' ? figuras : silabas;
+  cards   = [...src];
+  idx     = 0;
+  shown   = false;
+  history = [];
+  document.getElementById('done-screen').classList.remove('show');
+  document.getElementById('card').style.visibility = 'visible';
+  renderCard(false);
+  updateUI();
+}
+
+function switchDeck(type) {
+  document.getElementById('tab-nom').classList.toggle('active', type === 'nominal');
+  document.getElementById('tab-vrb').classList.toggle('active', type === 'verbal');
+  document.getElementById('tab-fig').classList.toggle('active', type === 'figuras');
+  document.getElementById('tab-sil').classList.toggle('active', type === 'silabas');
+  initDeck(type);
+}
+
+function shuffleDeck() {
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  idx = 0; shown = false; history = [];
+  renderCard(true);
+  updateUI();
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════
+function renderCard(animate) {
+  if (idx >= cards.length) { showDone(); return; }
+  const c   = cards[idx];
+  const isFig = deck === 'figuras';
+  const isSil = deck === 'silabas';
+
+  // Question side
+  document.getElementById('card-cat').textContent = c.cat;
+  document.getElementById('q-word').textContent   = c.word;
+
+  // Answer elements
+  const prepEl   = document.getElementById('a-prep');
+  const altEl    = document.getElementById('a-alt');
+  const sentEl   = document.getElementById('a-sentence');
+  const noteEl   = document.getElementById('a-note');
+  const sylEl    = document.getElementById('a-syllables');
+  const aZone    = document.getElementById('a-zone');
+
+  // Clear previous color classes
+  const allColorClasses = [...Object.values(PREP_CLASS), 'c-f1','c-f2','c-f3','c-f4','c-f5','c-f6','c-f7','c-f8','is-def'];
+  prepEl.classList.remove(...allColorClasses);
+  altEl.classList.remove(...allColorClasses);
+
+  if (isSil) {
+    // SILABAS MODE
+    // Badge = category label (Proparoxítona / Paroxítona / Oxítona)
+    prepEl.textContent = c.type;
+    prepEl.classList.add(c.badge, 'is-def');
+    altEl.style.display  = 'none';
+    sentEl.style.display = 'none';
+    noteEl.style.display = 'none';
+
+    // Build syllable display
+    let html = '';
+    c.syls.forEach((syl, i) => {
+      if (i > 0) html += '<span class="syl-dot">·</span>';
+      const cls = i === c.tonic ? 'syl tonic' : 'syl';
+      html += `<span class="${cls}">${syl}</span>`;
+    });
+    sylEl.innerHTML   = html;
+    sylEl.style.display = 'flex';
+
+  } else if (isFig) {
+    // FIGURAS MODE
+    prepEl.textContent = c.def;
+    prepEl.classList.add(c.color || 'c-f1', 'is-def');
+    altEl.style.display  = 'none';
+    sylEl.style.display  = 'none';
+    sentEl.style.display = '';
+    sentEl.textContent   = c.sentence;
+    noteEl.style.display = 'none';
+
+  } else {
+    // REGÊNCIA MODE
+    prepEl.textContent = c.prep;
+    prepEl.classList.add(PREP_CLASS[c.prep] || 'c-MULTI');
+    sylEl.style.display  = 'none';
+    sentEl.style.display = '';
+    sentEl.textContent   = c.sentence;
+    if (c.alt) {
+      altEl.textContent = c.alt;
+      altEl.classList.add(PREP_CLASS[c.alt] || 'c-MULTI');
+      altEl.style.display = 'block';
+    } else {
+      altEl.style.display = 'none';
+    }
+    if (c.note) {
+      noteEl.textContent = c.note;
+      noteEl.className   = 'a-note ' + (c.noteType || '');
+      noteEl.style.display = 'inline-block';
+    } else {
+      noteEl.style.display = 'none';
+    }
+  }
+
+  // Hide answer, reset button
+  aZone.classList.remove('show');
+  const btn = document.getElementById('show-btn');
+  btn.textContent = 'Mostrar Resposta';
+  btn.classList.remove('answered');
+  shown = false;
+
+  // Animate
+  if (animate) {
+    const card = document.getElementById('card');
+    card.classList.remove('card-enter');
+    void card.offsetWidth;
+    card.classList.add('card-enter');
+  }
+}
+
+function revealAnswer() {
+  if (shown) { nextCard(); return; }
+  shown = true;
+  document.getElementById('a-zone').classList.add('show');
+  const btn = document.getElementById('show-btn');
+  btn.textContent = 'Próxima →';
+  btn.classList.add('answered');
+}
+
+// ═══════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════
+function nextCard() {
+  if (idx < cards.length) {
+    history.push(idx);
+    idx++;
+    if (idx >= cards.length) { showDone(); return; }
+    shown = false;
+    renderCard(true);
+    updateUI();
+  }
+}
+
+function prevCard() {
+  if (history.length > 0) {
+    idx   = history.pop();
+    shown = false;
+    document.getElementById('done-screen').classList.remove('show');
+    document.getElementById('card').style.visibility = 'visible';
+    renderCard(true);
+    updateUI();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// UI
+// ═══════════════════════════════════════════════════════
+function updateUI() {
+  const total    = cards.length;
+  const current  = Math.min(idx + 1, total);
+  const pct      = total > 0 ? (idx / total) * 100 : 0;
+
+  document.getElementById('prog-text').textContent     = `${current} / ${total}`;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('card-counter').textContent  = `${current} de ${total}`;
+  document.getElementById('btn-prev').disabled = history.length === 0;
+  document.getElementById('btn-next').disabled = idx >= cards.length - 1 && !shown;
+
+  // Adjust ghost card heights to match main card
+  const cardH = document.getElementById('card').offsetHeight;
+  document.querySelectorAll('.card-ghost').forEach(g => g.style.height = cardH + 'px');
+}
+
+function showDone() {
+  document.getElementById('card').style.visibility = 'hidden';
+  const ds = document.getElementById('done-screen');
+  ds.classList.add('show');
+  document.getElementById('done-title').textContent =
+    deck === 'nominal' ? '🏷️ Nominal completo!' :
+    deck === 'verbal'  ? '🎬 Verbal completo!'   :
+    deck === 'figuras' ? '✨ Figuras completo!'   : '🔤 Sílabas completo!';
+  document.getElementById('done-sub').textContent =
+    `Você estudou todos os ${cards.length} cards do baralho.`;
+  updateUI();
+}
+
+function restartDeck() {
+  initDeck(deck);
+}
+
+// ═══════════════════════════════════════════════════════
+// KEYBOARD
+// ═══════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); revealAnswer(); }
+  else if (e.key === 'ArrowRight') nextCard();
+  else if (e.key === 'ArrowLeft')  prevCard();
+});
+
+// ═══════════════════════════════════════════════════════
+// RESIZE — update ghost heights
+// ═══════════════════════════════════════════════════════
+window.addEventListener('resize', updateUI);
+
+// ═══════════════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════════════
+initDeck('nominal');
+</script>
+</body>
+</html>
